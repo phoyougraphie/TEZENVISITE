@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Visite Tezenis — Saisie terrain</title>
+<style>
+  :root {
+    --tez-rose: #E8496A;
+    --tez-rose-light: #FDEEF2;
+    --tez-rose-mid: #F5B8C7;
+    --tez-dark: #1A1A2E;
+    --tez-gray: #6B7280;
+    --tez-bg: #FAFAFA;
+    --tez-white: #FFFFFF;
+    --tez-border: #E5E7EB;
+    --tez-green: #10B981;
+    --tez-orange: #F59E0B;
+    --tez-red: #EF4444;
+    --tez-blue: #3B82F6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--tez-bg); color: var(--tez-dark); min-height: 100vh; }
+
+  .header {
+    background: var(--tez-dark);
+    color: white;
+    padding: 16px 20px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .header-brand { display: flex; align-items: center; gap: 10px; }
+  .header-logo { width: 32px; height: 32px; background: var(--tez-rose); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .header-title { font-size: 14px; font-weight: 600; letter-spacing: 0.02em; }
+  .header-sub { font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 1px; }
+  .header-time { font-size: 11px; color: rgba(255,255,255,0.4); text-align: right; }
+
+  .progress-wrap { background: var(--tez-dark); padding: 0 20px 12px; }
+  .progress-track { height: 2px; background: rgba(255,255,255,0.15); border-radius: 2px; }
+  .progress-fill { height: 100%; background: var(--tez-rose); border-radius: 2px; transition: width 0.4s ease; }
+  .progress-label { font-size: 10px; color: rgba(255,255,255,0.4); margin-top: 5px; }
+
+  .nav-tabs {
+    background: white;
+    border-bottom: 1px solid var(--tez-border);
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    position: sticky;
+    top: 68px;
+    z-index: 90;
+  }
+  .nav-tabs::-webkit-scrollbar { display: none; }
+  .nav-tab {
+    padding: 10px 14px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--tez-gray);
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s;
+    background: none;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    font-family: inherit;
+  }
+  .nav-tab.active { color: var(--tez-rose); border-bottom-color: var(--tez-rose); }
+  .nav-tab.done { color: var(--tez-green); }
+  .nav-tab.done::after { content: ' ✓'; }
+
+  .content { padding: 16px 20px 100px; max-width: 600px; margin: 0 auto; }
+
+  .bloc { display: none; }
+  .bloc.visible { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .bloc-head { margin-bottom: 16px; }
+  .bloc-tag { display: inline-block; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tez-rose); background: var(--tez-rose-light); padding: 3px 8px; border-radius: 4px; margin-bottom: 6px; }
+  .bloc-h1 { font-size: 18px; font-weight: 700; color: var(--tez-dark); line-height: 1.3; }
+  .bloc-h2 { font-size: 13px; color: var(--tez-gray); margin-top: 3px; }
+
+  .alert { background: #FFFBEB; border: 1px solid #FCD34D; border-radius: 10px; padding: 10px 14px; font-size: 12px; color: #78350F; margin-bottom: 14px; line-height: 1.5; }
+  .alert strong { font-weight: 600; }
+  .info-box { background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 10px 14px; font-size: 12px; color: #1E3A5F; margin-bottom: 14px; line-height: 1.5; }
+
+  .checklist { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .check-item { display: flex; align-items: flex-start; gap: 10px; background: white; border: 1px solid var(--tez-border); border-radius: 10px; padding: 10px 12px; cursor: pointer; transition: border-color 0.15s; }
+  .check-item.checked { border-color: var(--tez-green); background: #F0FDF4; }
+  .check-item input { width: 16px; height: 16px; accent-color: var(--tez-green); flex-shrink: 0; margin-top: 1px; cursor: pointer; }
+  .check-item label { font-size: 13px; color: var(--tez-dark); cursor: pointer; line-height: 1.4; }
+
+  .criteria-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .criterion { background: white; border: 1px solid var(--tez-border); border-radius: 10px; padding: 12px; transition: border-color 0.15s; }
+  .criterion.rated-pos { border-color: var(--tez-green); }
+  .criterion.rated-neg { border-color: var(--tez-red); }
+  .criterion.rated-mid { border-color: var(--tez-orange); }
+  .crit-label { font-size: 13px; font-weight: 500; color: var(--tez-dark); line-height: 1.4; margin-bottom: 3px; }
+  .crit-sub { font-size: 11px; color: var(--tez-gray); margin-bottom: 8px; font-style: italic; line-height: 1.3; }
+  .rating-btns { display: flex; gap: 6px; align-items: center; }
+  .rbtn {
+    display: flex; align-items: center; gap: 4px;
+    padding: 5px 10px; border-radius: 20px;
+    border: 1px solid var(--tez-border);
+    font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s;
+    background: white; color: var(--tez-gray); font-family: inherit;
+  }
+  .rbtn.pos.active { background: var(--tez-green); color: white; border-color: var(--tez-green); }
+  .rbtn.mid.active { background: var(--tez-orange); color: white; border-color: var(--tez-orange); }
+  .rbtn.neg.active { background: var(--tez-red); color: white; border-color: var(--tez-red); }
+  .rbtn-status { font-size: 11px; color: var(--tez-gray); margin-left: auto; }
+
+  .question-block { background: white; border: 1px solid var(--tez-border); border-radius: 10px; padding: 12px; margin-bottom: 8px; }
+  .q-label { font-size: 13px; font-weight: 500; color: var(--tez-dark); margin-bottom: 6px; line-height: 1.4; }
+  .q-sub { font-size: 11px; color: var(--tez-gray); margin-bottom: 8px; font-style: italic; }
+
+  .tags-section { margin-bottom: 16px; }
+  .tags-label { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 8px; }
+  .tags-label.pos { color: var(--tez-green); }
+  .tags-label.neg { color: var(--tez-red); }
+  .tags-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .tag-btn { font-size: 12px; padding: 5px 10px; border-radius: 20px; border: 1px solid var(--tez-border); background: white; color: var(--tez-gray); cursor: pointer; font-family: inherit; transition: all 0.15s; }
+  .tag-btn.sel-pos { background: #D1FAE5; color: #065F46; border-color: #6EE7B7; }
+  .tag-btn.sel-neg { background: #FEE2E2; color: #7F1D1D; border-color: #FCA5A5; }
+
+  .field-label { font-size: 11px; font-weight: 600; color: var(--tez-gray); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 6px; display: block; }
+  .field-label.dr { color: var(--tez-blue); }
+  textarea {
+    width: 100%; border: 1px solid var(--tez-border); border-radius: 10px;
+    padding: 10px 12px; font-family: inherit; font-size: 13px;
+    color: var(--tez-dark); background: white; resize: none;
+    line-height: 1.5; transition: border-color 0.15s;
+  }
+  textarea:focus { outline: none; border-color: var(--tez-rose); }
+  textarea::placeholder { color: #9CA3AF; }
+  .field-wrap { margin-bottom: 12px; }
+
+  .divider { border: none; border-top: 1px solid var(--tez-border); margin: 14px 0; }
+
+  .nav-footer {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: white; border-top: 1px solid var(--tez-border);
+    padding: 12px 20px; display: flex; gap: 10px;
+    max-width: 600px; margin: 0 auto;
+  }
+  .btn {
+    padding: 12px 20px; border-radius: 10px; font-family: inherit;
+    font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+    border: none;
+  }
+  .btn-prev { background: #F3F4F6; color: var(--tez-gray); flex-shrink: 0; }
+  .btn-next { background: var(--tez-rose); color: white; flex: 1; }
+  .btn-next:hover { background: #C73558; }
+  .btn-export-main { background: var(--tez-dark); color: white; flex: 1; }
+
+  /* Export modal */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    z-index: 200; display: none; align-items: flex-end;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: white; border-radius: 20px 20px 0 0;
+    padding: 20px; width: 100%; max-width: 600px;
+    max-height: 85vh; overflow-y: auto;
+  }
+  .modal-handle { width: 36px; height: 4px; background: var(--tez-border); border-radius: 2px; margin: 0 auto 16px; }
+  .modal-title { font-size: 16px; font-weight: 700; color: var(--tez-dark); margin-bottom: 4px; }
+  .modal-sub { font-size: 12px; color: var(--tez-gray); margin-bottom: 14px; }
+  .export-textarea {
+    width: 100%; height: 220px; font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 11px; background: #F9FAFB; border: 1px solid var(--tez-border);
+    border-radius: 8px; padding: 12px; color: var(--tez-dark);
+    resize: none; line-height: 1.6;
+  }
+  .btn-copy { background: var(--tez-rose); color: white; width: 100%; margin-top: 10px; border-radius: 10px; padding: 14px; font-size: 14px; font-weight: 600; font-family: inherit; border: none; cursor: pointer; transition: background 0.2s; }
+  .btn-copy:hover { background: #C73558; }
+  .btn-close-modal { background: #F3F4F6; color: var(--tez-gray); width: 100%; margin-top: 8px; border-radius: 10px; padding: 12px; font-size: 13px; font-weight: 500; font-family: inherit; border: none; cursor: pointer; }
+  .copy-success { text-align: center; font-size: 12px; color: var(--tez-green); margin-top: 8px; display: none; font-weight: 500; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-brand">
+    <div class="header-logo">T</div>
+    <div>
+      <div class="header-title">Visite Tezenis</div>
+      <div class="header-sub" id="header-sub">Toulouse — Alsace-Lorraine</div>
+    </div>
+  </div>
+  <div class="header-time" id="header-time"></div>
+</div>
+<div class="progress-wrap">
+  <div class="progress-track"><div class="progress-fill" id="progress" style="width:0%"></div></div>
+  <div class="progress-label" id="progress-label">Bloc 1 sur 6</div>
+</div>
+
+<div class="nav-tabs" id="nav-tabs"></div>
+
+<div class="content" id="content"></div>
+
+<div class="nav-footer" id="nav-footer"></div>
+
+<!-- Export modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Export JSON</div>
+    <div class="modal-sub">Copie ce contenu et colle-le dans la page de restitution.</div>
+    <textarea class="export-textarea" id="export-json" readonly></textarea>
+    <button class="btn-copy" onclick="copyJSON()">Copier le JSON</button>
+    <div class="copy-success" id="copy-success">✓ Copié dans le presse-papiers</div>
+    <button class="btn-close-modal" onclick="closeModal()">Fermer</button>
+  </div>
+</div>
+
+<script>
+// ── Data ───────────────────────────────────────────────────────
+const now = new Date();
+document.getElementById('header-time').innerHTML = now.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+'<br>'+now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+
+const BLOCS = [
+  {
+    id:'digital', label:'Digital', icon:'📱',
+    tag:'Avant d\'entrer', title:'Check digital', sub:'Depuis la rue — sur ton téléphone',
+    type:'checklist+note',
+    alert:'Tezenis pousse en ce moment : <strong>maillots de bain nouvelle saison</strong> + <strong>Natural Lifting (14,99€ ou 2/25€)</strong>. Ces deux produits doivent être impossibles à rater en mag.',
+    items:[
+      'Homepage tezenis.com FR : quelle mise en avant principale ?',
+      'Natural Lifting présent ? Prix affiché, visuel utilisé ?',
+      'Maillots de bain : zone dédiée ? Quelle campagne visuelle ?',
+      'Instagram @tezenis_france : dernier post — quel produit, quel ton ?',
+      'Opération promo en cours ? (code, bundle, -X%…)',
+      'Click & Collect disponible sur ce magasin ?',
+      'Application Tezenis : notification ou banner visible ?'
+    ],
+    noteLabel:'Ce que tu dois retrouver en magasin'
+  },
+  {
+    id:'client', label:'Client', icon:'🚶',
+    tag:'Perception client', title:'Ton ressenti client', sub:'Tu es client Tezenis — joue ce rôle jusqu\'au bout',
+    type:'questions',
+    infobox:'Tu connais la marque comme client. Cet œil-là est précieux — note ce que tu ressens vraiment, avant d\'analyser.',
+    questions:[
+      {q:'Premier ressenti en approchant le magasin ?', ph:'Attiré, indifférent, repoussé — et pourquoi ?'},
+      {q:'La vitrine dit quoi en 3 secondes ?', ph:'Quel message, quelle émotion, quel produit tu retiens ?'},
+      {q:'En entrant : tu te sens accueilli ?', ph:'Regard, sourire, bonjour — ou rien du tout ?'},
+      {q:'Tu trouves facilement ce que tu cherches ?', ph:'Balisage, rangement par univers, logique du parcours…'},
+      {q:'Un truc qui t\'a donné envie d\'acheter ?', ph:'Produit, prix, présentation, ambiance…'},
+      {q:'Un truc qui t\'a freiné ou déçu ?', ph:'Désordre, rupture, manque d\'info, accueil absent…'}
+    ],
+    noteLabel:'Synthèse client en une phrase'
+  },
+  {
+    id:'exterieur', label:'Vitrine', icon:'🏪',
+    tag:'Lecture DR', title:'Extérieur & vitrine', sub:'Tu enfiles la casquette DR',
+    type:'criteria+note',
+    infobox:'Tu as vécu le mag comme client. Maintenant tu analyses pourquoi c\'est bien ou pas, et ce que tu ferais.',
+    criteria:[
+      {l:'Cohérence vitrine / comm digitale du moment', s:'Natural Lifting ou maillots visibles depuis la rue ?'},
+      {l:'Identité colorée Tezenis respectée', s:'palette vive, univers jeune, mannequins habillés à jour'},
+      {l:'Lisibilité de l\'offre depuis l\'extérieur', s:'prix, promo, produit phare — compréhensible sans entrer ?'},
+      {l:'Propreté façade / éclairage / vitrine', s:'rien de flottant, poussière, mannequin mal habillé'},
+      {l:'Comparaison avec la concurrence visible', s:'Undiz, H&M lingerie — qui capte mieux l\'attention ?'}
+    ],
+    noteLabel:'Ce que tu changerais sur la vitrine si tu étais DR'
+  },
+  {
+    id:'merch', label:'Merch', icon:'👙',
+    tag:'Merchandising', title:'L\'enjeu Tezenis', sub:'Petit format, volume, couleur — le nerf de la guerre',
+    type:'criteria+note2',
+    criteria:[
+      {l:'Natural Lifting : visible, signé, prix clair ?', s:'produit phare — doit capter l\'œil dès l\'entrée'},
+      {l:'Maillots de bain : zone implantée pour la saison ?', s:'cohérence avec la comm digitale — même univers visuel ?'},
+      {l:'Bacs et présentoirs : pliage tenu, rangement par coloris ?', s:'signature Tezenis — si c\'est le bazar, tout fout le camp'},
+      {l:'Visibilité des tailles sur portants et bacs', s:'la cliente trouve sa taille seule, sans demander'},
+      {l:'Zones de cross-sell travaillées', s:'soutien-gorge → culotte assortie → chaussettes coord'},
+      {l:'ILV / PLV cohérente avec les campagnes en cours', s:'affiches, visuels corpo, signalétique promo à jour'},
+      {l:'Cabines : propres, signalées, files gérées', s:'décision d\'achat en lingerie = souvent dans la cabine'},
+      {l:'Visuels en mag : diversité des corps représentés ?', s:'Tezenis communique fort sur l\'inclusivité'}
+    ],
+    noteLabel:'Écarts digital vs physique — exemples précis',
+    note2Label:'Ta priorité merchandising si tu prends le poste demain',
+    isDr2: true
+  },
+  {
+    id:'equipe', label:'Équipe', icon:'🧑‍🤝‍🧑',
+    tag:'Management', title:'Équipe & comportements', sub:'Des faits, pas des impressions',
+    type:'criteria+note2',
+    criteria:[
+      {l:'Accueil client : spontané et systématique ?', s:'le bonjour est-il un réflexe ou une exception ?'},
+      {l:'Connaissance produit Natural Lifting', s:'test : poser une question sur le produit phare'},
+      {l:'Vente additionnelle observée ?', s:'cross-sell actif ou passif ?'},
+      {l:'Manager visible en surface, actif, pas en back', s:'il/elle donne le rythme ou subit le flux ?'},
+      {l:'Gestion des moments de flux (file, cabines)', s:'anticipation ou réaction ?'},
+      {l:'Dynamique d\'équipe : émulation ou ambiance molle ?', s:'signaux entre équipiers, briefing visible dans l\'énergie'}
+    ],
+    noteLabel:'Profil du manager perçu — 3 adjectifs + observation marquante',
+    note2Label:'Ce que tu ferais en priorité avec cette équipe dans les 30 jours',
+    isDr2: true
+  },
+  {
+    id:'synthese', label:'Synthèse', icon:'📋',
+    tag:'Synthèse DR', title:'Bilan & recommandations', sub:'Ce que tu vas leur soumettre',
+    type:'synthese'
+  }
+];
+
+const state = {};
+BLOCS.forEach(b => {
+  state[b.id] = { checked:[], criteria:{}, note:'', note2:'', note3:'' };
+  if(b.type==='questions') b.questions.forEach((_,i) => state[b.id]['q'+i]='');
+});
+
+let currentBloc = 0;
+
+// ── Nav ─────────────────────────────────────────────────────────
+function renderNav() {
+  document.getElementById('nav-tabs').innerHTML = BLOCS.map((b,i) =>
+    `<button class="nav-tab${i===currentBloc?' active':''}${hasData(b.id)&&i!==currentBloc?' done':''}" onclick="goTo(${i})" id="tab-${i}">${b.icon} ${b.label}</button>`
+  ).join('');
+}
+
+function hasData(id) {
+  const d = state[id]; if(!d) return false;
+  return d.note||d.note2||d.checked.length||Object.keys(d.criteria).length||
+    Object.keys(d).filter(k=>k.startsWith('q')).some(k=>d[k]);
+}
+
+function goTo(idx) {
+  currentBloc = idx;
+  renderNav();
+  renderContent();
+  renderFooter();
+  const pct = Math.round((idx/(BLOCS.length-1))*100);
+  document.getElementById('progress').style.width = pct+'%';
+  document.getElementById('progress-label').textContent = 'Bloc '+(idx+1)+' sur '+BLOCS.length;
+  window.scrollTo(0,0);
+}
+
+// ── Content ─────────────────────────────────────────────────────
+function renderContent() {
+  const b = BLOCS[currentBloc];
+  const d = state[b.id];
+  let html = `<div class="bloc-head"><div class="bloc-tag">${b.tag}</div><div class="bloc-h1">${b.title}</div><div class="bloc-h2">${b.sub}</div></div>`;
+
+  if(b.alert) html += `<div class="alert">⚡ <strong>Contexte marque</strong> — ${b.alert}</div>`;
+  if(b.infobox) html += `<div class="info-box">👔 ${b.infobox}</div>`;
+
+  if(b.type==='checklist+note') {
+    html += `<div class="checklist">${b.items.map((item,i)=>`
+      <div class="check-item${d.checked.includes(i)?' checked':''}" id="ci-${i}">
+        <input type="checkbox" id="chk-${i}"${d.checked.includes(i)?' checked':''} onchange="toggleCheck(${i})">
+        <label for="chk-${i}">${item}</label>
+      </div>`).join('')}</div>`;
+    html += field('Ce que tu dois retrouver en magasin','note','Ex : Natural Lifting homepage, bundle maillots…',d.note,3);
+  }
+
+  if(b.type==='questions') {
+    html += b.questions.map((q,i)=>`
+      <div class="question-block">
+        <div class="q-label">${q.q}</div>
+        <textarea rows="2" placeholder="${q.ph}" oninput="saveQ(${i},this.value)">${d['q'+i]||''}</textarea>
+      </div>`).join('');
+    html += `<hr class="divider">`;
+    html += field('Synthèse client en une phrase','note','Ce magasin, en tant que client, je le résumerais ainsi…',d.note,2);
+  }
+
+  if(b.type==='criteria+note'||b.type==='criteria+note2') {
+    html += `<div class="criteria-list">${b.criteria.map((c,i)=>{
+      const v=d.criteria[i];
+      return `<div class="criterion${v?' rated-'+v:''}" id="crit-${i}">
+        <div class="crit-label">${c.l}</div>
+        <div class="crit-sub">${c.s}</div>
+        <div class="rating-btns">
+          <button class="rbtn pos${v==='pos'?' active':''}" onclick="setCrit(${i},'pos')">+ Positif</button>
+          <button class="rbtn mid${v==='mid'?' active':''}" onclick="setCrit(${i},'mid')">~ Moyen</button>
+          <button class="rbtn neg${v==='neg'?' active':''}" onclick="setCrit(${i},'neg')">− Négatif</button>
+        </div>
+      </div>`;}).join('')}</div>`;
+    html += field(b.noteLabel,'note','Exemples concrets, situations observées…',d.note,3);
+    if(b.note2Label) html += field(b.note2Label,'note2','Ta recommandation DR — action concrète, pas un constat…',d.note2,3,true);
+  }
+
+  if(b.type==='synthese') {
+    const counts = getCounts();
+    html += `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px">
+      ${statCard('Points positifs',counts.pos,'#D1FAE5','#065F46')}
+      ${statCard('Points négatifs',counts.neg,'#FEE2E2','#7F1D1D')}
+      ${statCard('À surveiller',counts.mid,'#FEF3C7','#78350F')}
+      ${statCard('Blocs remplis',counts.blocs+'/5','#EFF6FF','#1E3A5F')}
+    </div>`;
+    html += field('Perception client (reprends ton ressenti du bloc 2)','note','Ce magasin, vu comme client, c\'est…',d.note,3);
+    html += field('Les 3 enjeux stratégiques de ce point de vente','note2','Pas une liste de constats — 3 enjeux classés par priorité avec le raisonnement',d.note2,5,true);
+    html += field('Plan d\'action 30 jours','note3','Quick wins (48h) / Court terme (2 sem) / Axe de fond (1 mois)',d.note3,5,true);
+  }
+
+  document.getElementById('content').innerHTML = html;
+}
+
+function field(label,key,ph,val,rows,isDr=false) {
+  return `<div class="field-wrap">
+    <label class="field-label${isDr?' dr':''}">${label}</label>
+    <textarea rows="${rows}" placeholder="${ph}" oninput="saveNote('${key}',this.value)">${val||''}</textarea>
+  </div>`;
+}
+
+function statCard(label,val,bg,color) {
+  return `<div style="background:${bg};border-radius:10px;padding:12px">
+    <div style="font-size:11px;color:${color};font-weight:600;margin-bottom:2px">${label}</div>
+    <div style="font-size:24px;font-weight:700;color:${color}">${val}</div>
+  </div>`;
+}
+
+// ── Footer ───────────────────────────────────────────────────────
+function renderFooter() {
+  const isFirst = currentBloc===0, isLast = currentBloc===BLOCS.length-1;
+  let html = '';
+  if(!isFirst) html += `<button class="btn btn-prev" onclick="goTo(${currentBloc-1})">← Préc.</button>`;
+  if(!isLast) html += `<button class="btn btn-next" onclick="goTo(${currentBloc+1})">Bloc suivant →</button>`;
+  if(isLast) html += `<button class="btn btn-export-main" onclick="openExport()">Exporter le JSON →</button>`;
+  document.getElementById('nav-footer').innerHTML = html;
+}
+
+// ── Actions ──────────────────────────────────────────────────────
+function toggleCheck(i) {
+  const b = BLOCS[currentBloc]; const d = state[b.id];
+  const el = document.getElementById('chk-'+i);
+  if(el.checked){if(!d.checked.includes(i))d.checked.push(i);}
+  else{const x=d.checked.indexOf(i);if(x>-1)d.checked.splice(x,1);}
+  const ci = document.getElementById('ci-'+i);
+  if(ci) ci.className='check-item'+(el.checked?' checked':'');
+}
+
+function setCrit(i,val) {
+  const b=BLOCS[currentBloc]; const d=state[b.id];
+  d.criteria[i]=val;
+  const el=document.getElementById('crit-'+i);
+  if(el){
+    el.className='criterion rated-'+val;
+    el.querySelectorAll('.rbtn').forEach(btn=>btn.classList.remove('active'));
+    const active=el.querySelector('.rbtn.'+val);
+    if(active)active.classList.add('active');
+  }
+}
+
+function saveNote(key,val){state[BLOCS[currentBloc].id][key]=val;}
+function saveQ(i,val){state[BLOCS[currentBloc].id]['q'+i]=val;}
+
+function getCounts(){
+  let pos=0,neg=0,mid=0,blocs=0;
+  BLOCS.slice(0,5).forEach(b=>{
+    Object.values(state[b.id].criteria).forEach(v=>{if(v==='pos')pos++;else if(v==='neg')neg++;else mid++;});
+    if(hasData(b.id))blocs++;
+  });
+  return{pos,neg,mid,blocs};
+}
+
+// ── Export JSON ──────────────────────────────────────────────────
+function openExport(){
+  const payload = {
+    meta:{
+      magasin:'Tezenis — Toulouse Alsace-Lorraine',
+      date:now.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),
+      heure:now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),
+      contexte:'Visite incognito — Candidature Directeur Régional'
+    },
+    blocs:{}
+  };
+
+  BLOCS.forEach(b=>{
+    const d=state[b.id]; const bloc={};
+    if(b.type==='checklist+note'){
+      bloc.verifies=d.checked.map(i=>b.items[i]);
+      bloc.note=d.note;
+    }
+    if(b.type==='questions'){
+      bloc.questions=b.questions.map((q,i)=>({question:q.q,reponse:d['q'+i]||''}));
+      bloc.synthese=d.note;
+    }
+    if(b.type==='criteria+note'||b.type==='criteria+note2'){
+      const map={'pos':'Positif','mid':'À surveiller','neg':'Négatif'};
+      bloc.evaluations=b.criteria.map((c,i)=>({
+        critere:c.l,
+        note:map[d.criteria[i]]||'Non évalué',
+        valeur:d.criteria[i]||null
+      }));
+      bloc.observations=d.note;
+      if(b.note2Label)bloc.recommandation_dr=d.note2;
+    }
+    if(b.type==='synthese'){
+      bloc.perception_client=d.note;
+      bloc.enjeux=d.note2;
+      bloc.plan_action=d.note3;
+    }
+    payload.blocs[b.id]={
+      label:b.label,
+      icon:b.icon,
+      title:b.title,
+      data:bloc
+    };
+  });
+
+  document.getElementById('export-json').value=JSON.stringify(payload,null,2);
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal(){document.getElementById('modal-overlay').classList.remove('open');}
+
+function copyJSON(){
+  const ta=document.getElementById('export-json');
+  ta.select();
+  try{
+    navigator.clipboard.writeText(ta.value).then(()=>{
+      document.getElementById('copy-success').style.display='block';
+      setTimeout(()=>document.getElementById('copy-success').style.display='none',2500);
+    });
+  }catch(e){document.execCommand('copy');}
+}
+
+// ── Init ─────────────────────────────────────────────────────────
+renderNav(); renderContent(); renderFooter();
+</script>
+</body>
+</html>
